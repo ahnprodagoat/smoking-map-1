@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>경희대학교 금연구역 지도</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<style>
+
+body{
+    margin:0;
+    font-family:Arial, sans-serif;
+    background:#f5f5f5;
+}
+
+#title{
+    background:#0f4c81;
+    color:white;
+    text-align:center;
+    padding:15px;
+    font-size:24px;
+    font-weight:bold;
+}
+
+#status{
+    text-align:center;
+    padding:12px;
+    font-size:18px;
+    font-weight:bold;
+    background:white;
+}
+
+#map{
+    width:100%;
+    height:85vh;
+}
+
+.legend{
+    position:absolute;
+    bottom:20px;
+    left:10px;
+    z-index:1000;
+    background:white;
+    padding:10px;
+    border-radius:10px;
+    box-shadow:0 0 10px rgba(0,0,0,0.2);
+    font-size:14px;
+}
+
+.legend div{
+    margin-bottom:5px;
+}
+
+.color-box{
+    display:inline-block;
+    width:15px;
+    height:15px;
+    margin-right:5px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="title">
+🚭 경희대학교 국제캠퍼스 금연구역 지도
+</div>
+
+<div id="status">
+📡 현재 위치 확인 중...
+</div>
+
+<div id="map"></div>
+
+<div class="legend">
+<div><span class="color-box" style="background:red;"></span>금연구역</div>
+<div><span class="color-box" style="background:green;"></span>흡연구역</div>
+<div><span class="color-box" style="background:orange;"></span>중간구역</div>
+</div>
+
+<script>
+
+var map = L.map('map').setView([37.2415,127.0820],16);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'OpenStreetMap'
+}).addTo(map);
+
+var campusZone = [
+    [37.2390,127.0780],
+    [37.2445,127.0780],
+    [37.2445,127.0860],
+    [37.2390,127.0860]
+];
+
+var smokingZones = [
+
+    [
+        [37.24095,127.08095],
+        [37.24110,127.08115],
+        [37.24090,127.08130],
+        [37.24075,127.08105]
+    ],
+
+    [
+        [37.24155,127.08185],
+        [37.24170,127.08205],
+        [37.24150,127.08220],
+        [37.24135,127.08200]
+    ],
+
+    [
+        [37.24275,127.08255],
+        [37.24290,127.08275],
+        [37.24270,127.08290],
+        [37.24255,127.08270]
+    ],
+
+    [
+        [37.24225,127.08345],
+        [37.24240,127.08365],
+        [37.24220,127.08380],
+        [37.24205,127.08355]
+    ],
+
+    [
+        [37.24305,127.08215],
+        [37.24320,127.08235],
+        [37.24300,127.08250],
+        [37.24285,127.08225]
+    ],
+
+    [
+        [37.23985,127.07985],
+        [37.24000,127.08005],
+        [37.23980,127.08020],
+        [37.23965,127.07995]
+    ],
+
+    [
+        [37.24175,127.08425],
+        [37.24190,127.08445],
+        [37.24170,127.08460],
+        [37.24155,127.08435]
+    ],
+
+    [
+        [37.24120,127.08475],
+        [37.24135,127.08495],
+        [37.24115,127.08510],
+        [37.24100,127.08485]
+    ]
+];
+
+L.polygon(campusZone,{
+    color:'red',
+    fillColor:'red',
+    fillOpacity:0.15
+}).addTo(map).bindPopup("🚫 금연구역");
+
+smokingZones.forEach(function(zone){
+    L.polygon(zone,{
+        color:'green',
+        fillColor:'green',
+        fillOpacity:0.6
+    }).addTo(map)
+    .bindPopup("✅ 흡연 가능 구역");
+});
+
+function isPointInPolygon(point, vs){
+
+    var x = point[0], y = point[1];
+    var inside = false;
+
+    for(var i=0, j=vs.length-1; i<vs.length; j=i++){
+
+        var xi = vs[i][0], yi = vs[i][1];
+        var xj = vs[j][0], yj = vs[j][1];
+
+        var intersect =
+            ((yi > y) != (yj > y))
+            && (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+
+        if(intersect) inside = !inside;
+    }
+
+    return inside;
+}
+
+function getZone(lat,lng){
+
+    for(let zone of smokingZones){
+        if(isPointInPolygon([lat,lng], zone)){
+            return "SMOKING";
+        }
+    }
+
+    if(isPointInPolygon([lat,lng], campusZone)){
+        return "NO_SMOKING";
+    }
+
+    return "MIDDLE";
+}
+
+var lastZone = "";
+
+function updateStatus(zone){
+
+    if(zone === lastZone) return;
+
+    lastZone = zone;
+
+    var status = document.getElementById("status");
+
+    if(zone === "NO_SMOKING"){
+        status.innerHTML =
+        "🚫 금연구역입니다. 흡연 시 과태료 및 민원 발생 가능";
+        navigator.vibrate(300);
+    }
+
+    else if(zone === "MIDDLE"){
+        status.innerHTML =
+        "⚠️ 흡연 시 주변 사람들에게 피해가 가지 않도록 주의하세요";
+    }
+
+    else{
+        status.innerHTML =
+        "✅ 흡연 가능 구역입니다. 꽁초를 꼭 처리해주세요";
+    }
+}
+
+var currentMarker = null;
+
+navigator.geolocation.watchPosition(
+
+function(position){
+
+    var lat = position.coords.latitude;
+    var lng = position.coords.longitude;
+
+    if(currentMarker){
+        map.removeLayer(currentMarker);
+    }
+
+    currentMarker = L.marker([lat,lng]).addTo(map);
+
+    map.setView([lat,lng],17);
+
+    var zone = getZone(lat,lng);
+
+    updateStatus(zone);
+
+},
+
+function(error){
+    alert("위치 권한을 허용해주세요.");
+},
+
+{
+    enableHighAccuracy:true
+}
+
+);
+
+</script>
+
+</body>
+</html>
